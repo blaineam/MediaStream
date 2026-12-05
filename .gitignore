@@ -14,3 +14,7 @@ build/
 Example/MediaStreamDemo.xcodeproj/
 Example/build/
 Example/MediaStreamDemo/Info.generated.plist
+
+soren-junit.xml
+soren-results.json
+soren-artifacts/
