@@ -82,7 +82,7 @@ public class WebViewAnimatedImageController: NSObject, ObservableObject {
         var request = URLRequest(url: url)
 
         // Resolve auth header
-        if let h = headers?["Authorization"] {
+        if let h = MediaStreamConfiguration.sanitizedHeaders(headers)?["Authorization"] {
             request.setValue(h, forHTTPHeaderField: "Authorization")
         } else if let h = MediaStreamConfiguration.headers(for: url)?["Authorization"] {
             request.setValue(h, forHTTPHeaderField: "Authorization")

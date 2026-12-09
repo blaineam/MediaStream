@@ -2334,7 +2334,7 @@ public struct MediaGalleryView: View {
         #endif
 
         do {
-            try data.write(to: tempURL)
+            try data.write(to: tempURL, options: [.atomic, .completeFileProtection])
             print("✅ Created temporary PNG file: \(tempURL.path) (\(data.count) bytes)")
             return tempURL
         } catch {

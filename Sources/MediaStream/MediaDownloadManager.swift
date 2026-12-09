@@ -453,7 +453,7 @@ public final class MediaDownloadManager: ObservableObject {
                     let encryptedData = try Data(contentsOf: fileURL)
                     let decryptedData = try provider.decrypt(encryptedData)
                     let destURL = fileURL.deletingPathExtension() // removes .enc
-                    try decryptedData.write(to: destURL, options: .atomic)
+                    try decryptedData.write(to: destURL, options: [.atomic, .completeFileProtection])
                     // Verify the new file exists and has data before removing the original
                     guard fileManager.fileExists(atPath: destURL.path),
                           let attrs = try? fileManager.attributesOfItem(atPath: destURL.path),
@@ -576,6 +576,12 @@ public final class MediaDownloadManager: ObservableObject {
 
         // Get headers for authenticated requests
         let headers = await headerProvider(sourceURL)
+
+        // Only fetch over http(s): a host-supplied ftp:/data:/custom scheme must
+        // not reach URLSession (file: is handled above).
+        guard let scheme = sourceURL.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            throw DownloadError.invalidDestination
+        }
 
         var request = URLRequest(url: sourceURL)
         if let sanitized = MediaStreamConfiguration.sanitizedHeaders(headers) {
