@@ -1466,3 +1466,23 @@ struct SwipeNavigationTests {
         #expect(MediaGalleryView.swipeHorizontalDominance >= 1.5)  // still clearly horizontal
     }
 }
+
+// MARK: - Download cache path safety
+
+@MainActor
+@Suite("Download cache path safety")
+struct DownloadCachePathSafetyTests {
+    @Test("a cache key that climbs out of the cache directory is refused")
+    func traversalKeyRefused() {
+        let evil = ImageMediaItem(imageLoader: { nil }, cacheKey: "../../escape")
+        #expect(MediaDownloadManager.shared.localURL(for: evil) == nil)
+        let nested = ImageMediaItem(imageLoader: { nil }, cacheKey: "a/../../b")
+        #expect(MediaDownloadManager.shared.localURL(for: nested) == nil)
+    }
+
+    @Test("an ordinary cache key still maps into the cache directory")
+    func ordinaryKeyAllowed() {
+        let ok = ImageMediaItem(imageLoader: { nil }, cacheKey: "photo-123")
+        #expect(MediaDownloadManager.shared.localURL(for: ok) != nil)
+    }
+}

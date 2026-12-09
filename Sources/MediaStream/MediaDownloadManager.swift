@@ -142,6 +142,9 @@ public final class MediaDownloadManager: ObservableObject {
     /// Use `playbackURL(for:)` to get a URL usable by AVPlayer.
     public func localURL(for mediaItem: any MediaItem) -> URL? {
         guard let cacheKey = mediaItem.diskCacheKey else { return nil }
+        // The key is host-supplied and becomes a file name under the cache
+        // directory: refuse anything that could climb out of it.
+        guard !cacheKey.split(separator: "/", omittingEmptySubsequences: false).contains("..") else { return nil }
 
         let ext = fileExtension(for: mediaItem)
         if MediaStreamConfiguration.encryptDownloads {
