@@ -96,8 +96,7 @@ public class WebViewAnimatedImageController: NSObject, ObservableObject {
         let limit = ResponseSizeLimit.maxAnimatedImageBytes
         let task = Task { [weak self] in
             do {
-                let (data, response) = try await MediaStreamConfiguration.trustEvaluatingSession.data(
-                    for: request, delegate: DataSizeCapDelegate(limit: limit))
+                let (data, response) = try await CappedData.run(request, limit: limit)
                 if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
                     print("⚠️ [MediaStream] Animated image download HTTP \(http.statusCode) for \(url.lastPathComponent)")
                     return
