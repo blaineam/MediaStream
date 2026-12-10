@@ -41,6 +41,7 @@ final class CappedData: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var continuation: CheckedContinuation<(Data, URLResponse), Error>?
     private var tooLarge = false
     private var task: URLSessionDataTask?
+    private var cancelled = false
 
     private init(limit: Int64) { self.limit = limit }
 
@@ -55,11 +56,13 @@ final class CappedData: NSObject, URLSessionDataDelegate, @unchecked Sendable {
                 d.continuation = cont
                 let task = session.dataTask(with: request)
                 d.task = task
+                let already = d.cancelled
                 d.lock.unlock()
+                if already { task.cancel() }
                 task.resume()
             }
         } onCancel: {
-            d.lock.lock(); let t = d.task; d.lock.unlock()
+            d.lock.lock(); d.cancelled = true; let t = d.task; d.lock.unlock()
             t?.cancel()
         }
     }
@@ -125,6 +128,7 @@ final class CappedDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sen
     private var tooLarge = false
     private var session: URLSession?
     private var task: URLSessionDownloadTask?
+    private var cancelled = false
 
     private init(limit: Int64) { self.limit = limit }
 
@@ -138,11 +142,13 @@ final class CappedDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sen
                 d.session = session
                 let task = session.downloadTask(with: request)
                 d.task = task
+                let already = d.cancelled
                 d.lock.unlock()
+                if already { task.cancel() }
                 task.resume()
             }
         } onCancel: {
-            d.lock.lock(); let t = d.task; d.lock.unlock()
+            d.lock.lock(); d.cancelled = true; let t = d.task; d.lock.unlock()
             t?.cancel()
         }
     }
@@ -173,7 +179,7 @@ final class CappedDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sen
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         lock.lock()
         let cont = continuation; continuation = nil
-        let file = moved; let big = tooLarge
+        let file = moved; let big = tooLarge; let wasCancelled = cancelled
         lock.unlock()
         session.finishTasksAndInvalidate()
         guard let cont else { return }
@@ -183,6 +189,9 @@ final class CappedDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sen
         } else if let error {
             if let file { try? FileManager.default.removeItem(at: file) }
             cont.resume(throwing: error)
+        } else if wasCancelled {
+            if let file { try? FileManager.default.removeItem(at: file) }
+            cont.resume(throwing: URLError(.cancelled))
         } else if let file, let response = task.response {
             cont.resume(returning: (file, response))
         } else {
