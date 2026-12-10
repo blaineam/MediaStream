@@ -22,7 +22,7 @@ Secrets history (gitleaks, 165 commits): one hit, a test fixture cache key strin
 - The 2026-04-06 SECURITY_AUDIT.md findings were re-verified as still fixed (root-wide file read access removed, evaluateJavaScript inputs sanitised, decrypted temp files use complete file protection, header sanitising, actions pinned to SHA).
 
 ## Owner action required
-- None. Note (hardening, not changed): animated-image and download fetches have no response size cap; hosts serving untrusted URLs may want one.
+- None. Closed 2026-12-10: animated-image fetches (256 MiB default) and downloads (64 GiB default) now have response size caps (`ResponseSizeLimit.maxAnimatedImageBytes` / `maxDownloadBytes`), enforced by per-task delegates that cancel as soon as the declared or received size passes the cap, plus a post-transfer backstop. Tests: ResponseSizeLimitTests.
 
 ## History
 | Date | Commit | Passes | Result |

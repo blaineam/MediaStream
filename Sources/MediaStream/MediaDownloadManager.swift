@@ -591,7 +591,15 @@ public final class MediaDownloadManager: ObservableObject {
         }
 
         // Download with progress tracking
-        let (tempURL, response) = try await urlSession.download(for: request)
+        let maxBytes = ResponseSizeLimit.maxDownloadBytes
+        let (tempURL, response) = try await urlSession.download(for: request, delegate: DownloadSizeCapDelegate(limit: maxBytes))
+
+        // Backstop: refuse (and delete) anything over the cap even if the delegate was not consulted.
+        let savedSize = (try? fileManager.attributesOfItem(atPath: tempURL.path)[.size] as? Int64) ?? 0
+        guard ResponseSizeLimit.allows(received: savedSize, limit: maxBytes) else {
+            try? fileManager.removeItem(at: tempURL)
+            throw ResponseTooLargeError(limit: maxBytes)
+        }
 
         // Check response
         if let httpResponse = response as? HTTPURLResponse {

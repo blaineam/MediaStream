@@ -56,7 +56,7 @@ public class WebViewAnimatedImageController: NSObject, ObservableObject {
     #endif
 
     /// Active download task (for cancellation)
-    private var downloadTask: URLSessionDataTask?
+    private var downloadTask: Task<Void, Never>?
 
     override public init() {
         super.init()
@@ -93,18 +93,21 @@ public class WebViewAnimatedImageController: NSObject, ObservableObject {
         // fails its TLS handshake — the download died silently and the viewer
         // stayed black for every remote animated image (thumbnails, fetched by
         // the host app's own session, kept working).
-        let task = MediaStreamConfiguration.trustEvaluatingSession.dataTask(with: request) { [weak self] data, response, error in
-            if let error = error {
-                print("⚠️ [MediaStream] Animated image download failed for \(url.lastPathComponent): \(error.localizedDescription)")
-                return
-            }
-            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
-                print("⚠️ [MediaStream] Animated image download HTTP \(http.statusCode) for \(url.lastPathComponent)")
-                return
-            }
-            guard let data = data else { return }
-            Task { @MainActor [weak self] in
-                guard let self = self else { return }
+        let limit = ResponseSizeLimit.maxAnimatedImageBytes
+        let task = Task { [weak self] in
+            do {
+                let (data, response) = try await MediaStreamConfiguration.trustEvaluatingSession.data(
+                    for: request, delegate: DataSizeCapDelegate(limit: limit))
+                if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                    print("⚠️ [MediaStream] Animated image download HTTP \(http.statusCode) for \(url.lastPathComponent)")
+                    return
+                }
+                // Backstop for servers that omit/lie about length and for delegates that were not consulted.
+                guard ResponseSizeLimit.allows(received: Int64(data.count), limit: limit) else {
+                    print("⚠️ [MediaStream] Animated image over size limit for \(url.lastPathComponent)")
+                    return
+                }
+                guard let self = self, !Task.isCancelled else { return }
                 // Don't call reset() here — it would clear pendingStart.
                 // loadAnimatedData already handles source setup.
                 guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
@@ -112,10 +115,11 @@ public class WebViewAnimatedImageController: NSObject, ObservableObject {
                     return
                 }
                 self.setupSource(source)
+            } catch {
+                print("⚠️ [MediaStream] Animated image download failed for \(url.lastPathComponent): \(error.localizedDescription)")
             }
         }
         downloadTask = task
-        task.resume()
     }
 
     /// Load an animated image from raw data.
