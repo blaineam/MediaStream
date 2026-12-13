@@ -4,12 +4,19 @@ All notable changes to MediaStream are documented here. This project adheres to 
 
 ## [Unreleased]
 
+## [2.23.3] - 2026-12-13
+
+### Added
+
+- In-process direct streaming for slow shared links (`DirectStreamingURL` / `espace-direct:` resource loader): chunk size follows measured speed and open-ended requests are completed early so downloads follow playback. Includes the audio loading and Now Playing fixes already on this line of work.
+
 ### Security
 
 - Animated-image fetches and downloads now enforce response size caps (`ResponseSizeLimit`), cancelling oversized transfers early.
 - Downloads refuse source URLs that are not http(s) or file, so a host-supplied ftp/data/custom scheme never reaches URLSession.
 - Decrypted files written during re-encryption migration, and temporary share images, now use complete file protection.
 - Animated image fetches sanitise a caller-supplied Authorization header (CR/LF injection).
+- Size caps are enforced by session-level delegates, capped transfers honour early cancel, and the temporary download is always deleted (also on the direct streaming path).
 
 ## [2.23.2] - 2026-11-26
 
