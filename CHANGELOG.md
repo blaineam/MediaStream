@@ -4,8 +4,18 @@ All notable changes to MediaStream are documented here. This project adheres to 
 
 ## [Unreleased]
 
+### Security
+
+- Animated-image fetches and downloads now enforce response size caps (`ResponseSizeLimit`), cancelling oversized transfers early.
+- Downloads refuse source URLs that are not http(s) or file, so a host-supplied ftp/data/custom scheme never reaches URLSession.
+- Decrypted files written during re-encryption migration, and temporary share images, now use complete file protection.
+- Animated image fetches sanitise a caller-supplied Authorization header (CR/LF injection).
+
+## [2.23.2] - 2026-11-26
+
 ### Fixed
 
+- Gallery controls no longer stay on screen through a slideshow. Starting it with the play button or space bar leaves them hidden (the button re-showed them right after the start hid them), and a slide change no longer restarts their auto-hide countdown, which with slides shorter than 10 s meant it never ran out.
 - Opening a gallery of hundreds of large remote videos no longer re-fetches each video's `moov` atom several times. Thumbnail and duration probes share one learned duration per URL and concurrent duration requests join a single probe, instead of each opening its own `AVURLAsset` and cancelling after multi-MB reads.
 - `MediaDownloadButton` computes its cache state in one pass instead of two full scans (each item hit `diskCacheKey` and a file stat) on every render, which stalled the main thread in large galleries.
 

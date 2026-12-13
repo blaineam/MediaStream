@@ -142,6 +142,9 @@ public final class MediaDownloadManager: ObservableObject {
     /// Use `playbackURL(for:)` to get a URL usable by AVPlayer.
     public func localURL(for mediaItem: any MediaItem) -> URL? {
         guard let cacheKey = mediaItem.diskCacheKey else { return nil }
+        // The key is host-supplied and becomes a file name under the cache
+        // directory: refuse anything that could climb out of it.
+        guard !cacheKey.split(separator: "/", omittingEmptySubsequences: false).contains("..") else { return nil }
 
         let ext = fileExtension(for: mediaItem)
         if MediaStreamConfiguration.encryptDownloads {
@@ -450,7 +453,7 @@ public final class MediaDownloadManager: ObservableObject {
                     let encryptedData = try Data(contentsOf: fileURL)
                     let decryptedData = try provider.decrypt(encryptedData)
                     let destURL = fileURL.deletingPathExtension() // removes .enc
-                    try decryptedData.write(to: destURL, options: .atomic)
+                    try decryptedData.write(to: destURL, options: [.atomic, .completeFileProtection])
                     // Verify the new file exists and has data before removing the original
                     guard fileManager.fileExists(atPath: destURL.path),
                           let attrs = try? fileManager.attributesOfItem(atPath: destURL.path),
@@ -579,6 +582,12 @@ public final class MediaDownloadManager: ObservableObject {
         // Get headers for authenticated requests
         let headers = await headerProvider(sourceURL)
 
+        // Only fetch over http(s): a host-supplied ftp:/data:/custom scheme must
+        // not reach URLSession (file: is handled above).
+        guard let scheme = sourceURL.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            throw DownloadError.invalidDestination
+        }
+
         var request = URLRequest(url: sourceURL)
         if let sanitized = MediaStreamConfiguration.sanitizedHeaders(headers) {
             for (key, value) in sanitized {
@@ -587,8 +596,16 @@ public final class MediaDownloadManager: ObservableObject {
         }
 
         // Download with progress tracking
-        let (downloaded, response) = try await urlSession.download(for: request)
+        let maxBytes = ResponseSizeLimit.maxDownloadBytes
+        let (downloaded, response) = try await CappedDownload.run(request, configuration: urlSession.configuration, limit: maxBytes)
         tempURL = downloaded
+
+        // Backstop: refuse (and delete) anything over the cap even if the delegate was not consulted.
+        let savedSize = (try? fileManager.attributesOfItem(atPath: downloaded.path)[.size] as? Int64) ?? 0
+        guard ResponseSizeLimit.allows(received: savedSize, limit: maxBytes) else {
+            try? fileManager.removeItem(at: downloaded)
+            throw ResponseTooLargeError(limit: maxBytes)
+        }
 
         // Check response
         if let httpResponse = response as? HTTPURLResponse {
@@ -597,6 +614,10 @@ public final class MediaDownloadManager: ObservableObject {
             }
         }
         }
+
+        // Whatever happens below, the downloaded temp file must not outlive this call
+        // (HTTP error bodies, encryption or move failures); a successful move makes this a no-op.
+        defer { try? fileManager.removeItem(at: tempURL) }
 
         // Encrypt if needed, then move to final destination
         try? fileManager.removeItem(at: destinationURL)

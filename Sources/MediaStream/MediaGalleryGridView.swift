@@ -1087,7 +1087,7 @@ public struct MediaGalleryGridView: View {
         #endif
 
         do {
-            try data.write(to: tempURL)
+            try data.write(to: tempURL, options: [.atomic, .completeFileProtection])
             print("✅ Created temporary image file: \(tempURL.path) (\(data.count) bytes)")
             return tempURL
         } catch {
