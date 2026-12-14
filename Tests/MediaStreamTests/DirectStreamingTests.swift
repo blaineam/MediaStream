@@ -68,7 +68,6 @@ struct DirectStreamingTests {
         #expect(box.calls.allSatisfy { $0.1 <= 2 * 1024 * 1024 })
     }
 
-
     @Test("estimator sizes chunks to the link: fast gets big reads, a slow shared uplink gets small ones")
     func estimatorSizesChunks() {
         let e = StreamThroughputEstimator()
@@ -161,7 +160,7 @@ struct DirectStreamingHookTests {
             let file = Self.wav(seconds: 3)
             let log = Box2()
             MediaStreamConfiguration.directSizeProvider = { r, p in log.add("size \(r):\(p)"); return Int64(file.count) }
-            MediaStreamConfiguration.directRangeReader = { r, p, off, len in
+            MediaStreamConfiguration.directRangeReader = { _, _, off, len in
                 log.add("read \(off)+\(len)")
                 return file.subdata(in: Int(off)..<Int(min(off + len, Int64(file.count))))
             }

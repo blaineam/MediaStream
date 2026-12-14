@@ -619,7 +619,8 @@ public final class MediaPlaybackService: NSObject, ObservableObject {
                 // Pausing here would incorrectly pause cached media via externalPlayer
                 if !externalPlaybackMode {
                     // Pause non-cached media since rclone server will be killed
-                    let isCached = MediaDownloadManager.shared.isBackgroundPlayable(mediaItem: currentMedia) && MediaStreamConfiguration.backgroundAudioEnabled
+                    let isCached = MediaDownloadManager.shared.isBackgroundPlayable(mediaItem: currentMedia)
+                        && MediaStreamConfiguration.backgroundAudioEnabled
                     if !isCached && isPlaying {
                         print("[MediaPlaybackService] Pausing non-cached media for background")
                         pause()
@@ -1477,7 +1478,12 @@ public final class MediaPlaybackService: NSObject, ObservableObject {
     ///   - mediaItem: The media item to play
     ///   - autoplay: Whether to start playing immediately
     ///   - seekToPosition: If provided, seeks to this position after loading (for restoration)
-    public func loadAudioInSharedPlayer(mediaItem: any MediaItem, autoplay: Bool = true, seekToPosition: TimeInterval? = nil, attempt: Int = 0) async {
+    public func loadAudioInSharedPlayer(
+        mediaItem: any MediaItem,
+        autoplay: Bool = true,
+        seekToPosition: TimeInterval? = nil,
+        attempt: Int = 0
+    ) async {
         // Check if this item is already loaded in the shared player
         // Use content-based comparison (diskCacheKey/sourceURL) instead of UUID
         // because gallery recreation creates new media items with new UUIDs for the same file
@@ -1523,7 +1529,9 @@ public final class MediaPlaybackService: NSObject, ObservableObject {
         // When encryptDownloads is true, skip cached files (they're encrypted and can't be played directly)
         var audioURL: URL?
 
-        if MediaDownloadManager.shared.isCached(mediaItem: mediaItem) && MediaStreamConfiguration.backgroundAudioEnabled && !MediaStreamConfiguration.encryptDownloads {
+        if MediaDownloadManager.shared.isCached(mediaItem: mediaItem)
+            && MediaStreamConfiguration.backgroundAudioEnabled
+            && !MediaStreamConfiguration.encryptDownloads {
             audioURL = MediaDownloadManager.shared.localURL(for: mediaItem)
             print("[MediaPlaybackService] Loading cached audio: \(audioURL?.lastPathComponent ?? "unknown")")
         } else if let sourceURL = mediaItem.sourceURL {

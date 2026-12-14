@@ -10,9 +10,9 @@ import Foundation
 
 public enum ResponseSizeLimit {
     /// Cap for one animated image fetched into memory (default 256 MiB).
-    public nonisolated(unsafe) static var maxAnimatedImageBytes: Int64 = 256 * 1024 * 1024
+    nonisolated(unsafe) public static var maxAnimatedImageBytes: Int64 = 256 * 1024 * 1024
     /// Cap for one file saved by the download manager (default 64 GiB).
-    public nonisolated(unsafe) static var maxDownloadBytes: Int64 = 64 * 1024 * 1024 * 1024
+    nonisolated(unsafe) public static var maxDownloadBytes: Int64 = 64 * 1024 * 1024 * 1024
 
     /// True when a declared length (-1 / unknown allowed) is within the limit.
     static func allows(declared: Int64, limit: Int64) -> Bool {

@@ -41,8 +41,12 @@ struct ResponseSizeLimitTests {
         let server = try LocalStreamServer(bytes: 50 * 1024 * 1024)
         defer { server.stop() }
         let t = Task { () -> Bool in
-            do { _ = try await CappedDownload.run(URLRequest(url: server.url), configuration: .ephemeral, limit: 1 << 40); return false }
-            catch { return true }
+            do {
+                _ = try await CappedDownload.run(URLRequest(url: server.url), configuration: .ephemeral, limit: 1 << 40)
+                return false
+            } catch {
+                return true
+            }
         }
         t.cancel()
         #expect(await t.value)
